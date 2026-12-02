@@ -1,0 +1,44 @@
+version: 2.1
+
+jobs:
+  build-apk:
+    docker:
+      - image: cimg/android:2025.10
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Extract project archive
+          command: |
+            set -eux
+            unzip -q netmergeplus-circleci-source.zip
+            cd NetMergePlus
+            echo "Project extracted"
+      - run:
+          name: Install Go
+          command: |
+            cd NetMergePlus
+            curl -fsSL https://go.dev/dl/go1.27.0.linux-amd64.tar.gz -o /tmp/go.tar.gz
+            sudo rm -rf /usr/local/go
+            sudo tar -C /usr/local -xzf /tmp/go.tar.gz
+            echo 'export PATH=/usr/local/go/bin:$PATH' >> "$BASH_ENV"
+            echo 'export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"' >> "$BASH_ENV"
+      - run:
+          name: Build native engine
+          command: |
+            source "$BASH_ENV"
+            cd NetMergePlus
+            ./scripts/build-go.sh
+      - run:
+          name: Build debug APK
+          command: |
+            cd NetMergePlus
+            ./gradlew --no-daemon assembleDebug
+      - store_artifacts:
+          path: NetMergePlus/app/build/outputs/apk/debug/app-debug.apk
+          destination: NetMergePlus-debug.apk
+
+workflows:
+  build:
+    jobs:
+      - build-apk
