@@ -1,0 +1,52 @@
+name: Build NetMergePlus APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.0'
+
+      - name: Extract project
+        run: unzip -q netmergeplus-circleci-source.zip
+
+      - name: Configure Android NDK
+        run: |
+          NDK_DIR=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          if [ -z "$NDK_DIR" ]; then
+            echo "Android NDK not found"
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build native engine
+        working-directory: NetMergePlus
+        run: chmod +x gradlew scripts/build-go.sh && ./scripts/build-go.sh
+
+      - name: Build APK
+        working-directory: NetMergePlus
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetMergePlus-debug
+          path: NetMergePlus/app/build/outputs/apk/debug/app-debug.apk
